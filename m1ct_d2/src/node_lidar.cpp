@@ -621,8 +621,21 @@ int node_start(int argc, char **argv)
 				error_pub->publish(pubdata);
 				printf("异常状态3---blocked\n");
 			}
-			node_lidar.serial_port->write_data(end_lidar,4);
-			node_lidar.lidar_status.lidar_ready = false;
+			if(node_lidar.lidar_status.lidar_abnormal_state == 0x01)
+			{
+				/* No data, even after a restart. On a robot this is usually a short glitch
+				   (motor noise or a brown-out resets the LiDAR, which then waits for a new
+				   start command), so keep restarting it instead of stopping it for good.
+				   read_forever sends stop, then start a second later, and allows 3 s for
+				   data before it tries again. */
+				printf("LiDAR sent no data: restarting it\n");
+				node_lidar.lidar_status.lidar_restart_try = false;
+				node_lidar.lidar_status.lidar_abnormal_state = 0;
+				node_lidar.lidar_status.lidar_trap_restart = true;
+			}else{
+				node_lidar.serial_port->write_data(end_lidar,4);
+				node_lidar.lidar_status.lidar_ready = false;
+			}
 
 			sleep(1);
 		}
